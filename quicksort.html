@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Visualizador QuickSort Pro</title>
+    <style>
+        :root {
+            --bg-dark: #0a0a0a;
+            --panel-bg: #121212;
+            --accent: #00f2ff;
+            --highlight: #ffd700;
+            --success: #39ff14;
+            --text: #e0e0e0;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg-dark); color: var(--text); display: flex; height: 100vh; margin: 0; overflow: hidden; }
+
+        /* Panel Izquierdo: Visualización */
+        .main-panel { flex: 2; display: flex; flex-direction: column; padding: 20px; border-right: 1px solid #333; }
+        
+        .controls { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        input, button { background: #222; border: 1px solid #444; color: white; padding: 8px 12px; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #333; border-color: var(--accent); }
+
+        .visual-area { flex-grow: 1; display: flex; align-items: flex-end; justify-content: center; gap: 8px; padding-bottom: 80px; }
+        
+        /* Contenedor individual para barra e índice */
+        .bar-container { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+        
+        .bar { width: 40px; background: var(--accent); position: relative; transition: height 0.2s, background 0.2s; border-radius: 4px 4px 0 0; }
+        .bar-value { position: absolute; top: -25px; width: 100%; text-align: center; font-size: 12px; color: var(--accent); font-weight: bold; }
+        
+        /* Estilo del índice inferior */
+        .index-label { background: #1a1a1a; color: #666; font-size: 11px; padding: 2px 8px; border-radius: 4px; font-family: monospace; border: 1px solid #333; }
+
+        /* Panel Derecho: Código */
+        .code-panel { flex: 1; background: var(--panel-bg); padding: 20px; overflow-y: auto; font-family: 'Consolas', monospace; }
+        .code-line { padding: 2px 8px; border-radius: 3px; font-size: 14px; color: #888; }
+        .code-line.active { background: #2a2a2a; color: var(--highlight); border-left: 3px solid var(--highlight); }
+        .comment { color: #555; }
+        .keyword { color: #ff79c6; }
+        .func { color: #50fa7b; }
+
+        .timer { font-size: 1.2rem; color: var(--accent); margin-top: 10px; font-family: monospace; }
+    </style>
+</head>
+<body>
+
+<div class="main-panel">
+    <h2>Visualizador de QuickSort</h2>
+    <div class="controls">
+        <input type="text" id="inputData" placeholder="Ej: 40, 10, 80, 20, 50">
+        <button onclick="initSort()">Iniciar Sort</button>
+        <button onclick="generateRandom()">Aleatorio</button>
+        <div>
+            Velocidad: <input type="range" id="speed" min="50" max="1000" value="500" style="direction: rtl;">
+        </div>
+    </div>
+    
+    <div id="visualArea" class="visual-area"></div>
+    <div class="timer">Tiempo: <span id="timeDisplay">0.000</span> ms</div>
+</div>
+
+<div class="code-panel" id="codeLines">
+    <div class="code-line" id="line1"><span class="keyword">function</span> <span class="func">quickSort</span>(arr, low, high) {</div>
+    <div class="code-line" id="line2">&nbsp;&nbsp;<span class="keyword">if</span> (low < high) {</div>
+    <div class="code-line" id="line3">&nbsp;&nbsp;&nbsp;&nbsp;<span class="keyword">let</span> pivotIdx = <span class="func">partition</span>(arr, low, high);</div>
+    <div class="code-line" id="line4">&nbsp;&nbsp;&nbsp;&nbsp;<span class="func">quickSort</span>(arr, low, pivotIdx - 1);</div>
+    <div class="code-line" id="line5">&nbsp;&nbsp;&nbsp;&nbsp;<span class="func">quickSort</span>(arr, pivotIdx + 1, high);</div>
+    <div class="code-line" id="line6">&nbsp;&nbsp;}</div>
+    <div class="code-line" id="line7">}</div>
+    <br>
+    <div class="code-line" id="line10"><span class="keyword">function</span> <span class="func">partition</span>(arr, low, high) {</div>
+    <div class="code-line" id="line11">&nbsp;&nbsp;<span class="keyword">let</span> pivot = arr[high]; <span class="comment">// Elegimos último elemento</span></div>
+    <div class="code-line" id="line12">&nbsp;&nbsp;<span class="keyword">let</span> i = low - 1;</div>
+    <div class="code-line" id="line13">&nbsp;&nbsp;<span class="keyword">for</span> (<span class="keyword">let</span> j = low; j < high; j++) {</div>
+    <div class="code-line" id="line14">&nbsp;&nbsp;&nbsp;&nbsp;<span class="keyword">if</span> (arr[j] <= pivot) {</div>
+    <div class="code-line" id="line15">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;i++; [<span class="func">swap</span>(i, j)];</div>
+    <div class="code-line" id="line16">&nbsp;&nbsp;&nbsp;&nbsp;}</div>
+    <div class="code-line" id="line17">&nbsp;&nbsp;}</div>
+    <div class="code-line" id="line18">&nbsp;&nbsp;[<span class="func">swap</span>(i + 1, high)];</div>
+    <div class="code-line" id="line19">&nbsp;&nbsp;<span class="keyword">return</span> i + 1;</div>
+    <div class="code-line" id="line20">}</div>
+</div>
+
+<script>
+    let array = [];
+    const visualArea = document.getElementById('visualArea');
+
+    function sleep() {
+        const ms = document.getElementById('speed').value;
+        // Invertimos la lógica para que a más valor de slider, menos tiempo de espera
+        return new Promise(resolve => setTimeout(resolve, 1050 - ms));
+    }
+
+    function updateHighlight(lineId) {
+        document.querySelectorAll('.code-line').forEach(l => l.classList.remove('active'));
+        if(lineId) {
+            const line = document.getElementById('line' + lineId);
+            if(line) line.classList.add('active');
+        }
+    }
+
+    function renderArray(highlightIdx = []) {
+        visualArea.innerHTML = '';
+        array.forEach((val, idx) => {
+            // Creamos contenedor para agrupar barra e índice
+            const container = document.createElement('div');
+            container.className = 'bar-container';
+
+            const bar = document.createElement('div');
+            bar.className = 'bar';
+            // Multiplicamos por 3 para que se vea mejor visualmente el tamaño
+            bar.style.height = (val * 3) + 'px';
+            
+            if (highlightIdx.includes(idx)) {
+                bar.style.background = 'var(--highlight)';
+            }
+            
+            const label = document.createElement('div');
+            label.className = 'bar-value';
+            label.innerText = val;
+            
+            // Etiqueta del índice inferior
+            const indexTag = document.createElement('div');
+            indexTag.className = 'index-label';
+            indexTag.innerText = idx;
+            
+            bar.appendChild(label);
+            container.appendChild(bar);
+            container.appendChild(indexTag);
+            visualArea.appendChild(container);
+        });
+    }
+
+    async function partition(low, high) {
+        updateHighlight(10);
+        let pivot = array[high];
+        updateHighlight(11);
+        let i = low - 1;
+        updateHighlight(12);
+
+        for (let j = low; j < high; j++) {
+            updateHighlight(13);
+            renderArray([j, high]);
+            await sleep();
+            if (array[j] <= pivot) {
+                updateHighlight(15);
+                i++;
+                [array[i], array[j]] = [array[j], array[i]];
+                renderArray([i, j]);
+                await sleep();
+            }
+        }
+        updateHighlight(18);
+        [array[i + 1], array[high]] = [array[high], array[i + 1]];
+        renderArray([i + 1, high]);
+        await sleep();
+        updateHighlight(19);
+        return i + 1;
+    }
+
+    async function quickSort(low, high) {
+        if (low < high) {
+            updateHighlight(3);
+            let pivotIdx = await partition(low, high);
+            updateHighlight(4);
+            await quickSort(low, pivotIdx - 1);
+            updateHighlight(5);
+            await quickSort(pivotIdx + 1, high);
+        }
+    }
+
+    async function initSort() {
+        const input = document.getElementById('inputData').value;
+        array = input.split(',').map(n => parseInt(n.trim())).filter(n => !isNaN(n));
+        if (array.length === 0) return alert("Ingresa números válidos");
+        
+        const startTime = performance.now();
+        await quickSort(0, array.length - 1);
+        const endTime = performance.now();
+        
+        document.getElementById('timeDisplay').innerText = (endTime - startTime).toFixed(3);
+        updateHighlight(null);
+        renderFinished();
+    }
+
+    function renderFinished() {
+        document.querySelectorAll('.bar').forEach(bar => {
+            bar.style.background = 'var(--success)';
+            bar.style.boxShadow = '0 0 15px var(--success)';
+        });
+    }
+
+    function generateRandom() {
+        array = Array.from({length: 10}, () => Math.floor(Math.random() * 100) + 1);
+        document.getElementById('inputData').value = array.join(', ');
+        renderArray();
+    }
+
+    // Inicializar con datos aleatorios
+    generateRandom();
+</script>
+</body>
+</html>

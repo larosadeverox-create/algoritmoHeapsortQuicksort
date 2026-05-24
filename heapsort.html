@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Visualizador HeapSort & Árbol Binario</title>
+
+    <!-- Configuración y estilos -->
+
+    <style>
+        :root {
+            --bg-dark: #0a0a0a;
+            --panel-bg: #121212;
+            --accent: #ff007f;
+            --highlight: #ffd700;
+            --success: #39ff14;
+            --text: #e0e0e0;
+            --node: #222;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg-dark); color: var(--text); display: flex; height: 100vh; margin: 0; overflow: hidden; }
+
+        .main-panel { flex: 2; display: flex; flex-direction: column; padding: 20px; border-right: 1px solid #333; overflow-y: auto; }
+        .controls { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+        input, button { background: #222; border: 1px solid #444; color: white; padding: 8px 12px; border-radius: 5px; cursor: pointer; }
+        
+        .visualizations { display: flex; flex-direction: column; gap: 30px; flex-grow: 1; }
+        
+        /* Gráfica de Barras */
+        .visual-area { display: flex; align-items: flex-end; justify-content: center; gap: 8px; height: 200px; padding-bottom: 40px; border-bottom: 1px solid #222; }
+        .bar-container { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        .bar { width: 30px; background: var(--accent); position: relative; transition: height 0.2s; border-radius: 4px 4px 0 0; }
+        .bar-value { position: absolute; top: -20px; width: 100%; text-align: center; font-size: 10px; }
+        .index-label { color: #666; font-size: 10px; font-family: monospace; }
+
+        /* Árbol Binario */
+        #treeCanvas { background: #0f0f0f; border-radius: 12px; border: 1px solid #222222; }
+
+        .code-panel { flex: 1; background: var(--panel-bg); padding: 20px; overflow-y: auto; font-family: 'Consolas', monospace; }
+        .code-line { padding: 2px 8px; border-radius: 3px; font-size: 13px; color: #888; }
+        .code-line.active { background: #2a2a2a; color: var(--highlight); border-left: 3px solid var(--highlight); }
+        .keyword { color: #ff79c6; }
+        .func { color: #50fa7b; }
+        .timer { font-size: 1.1rem; color: var(--accent); margin-top: 10px; font-family: monospace; }
+    </style>
+</head>
+<body>
+
+<!-- Interfaz principal -->
+
+<div class="main-panel">
+    <h2>Visualizador HeapSort</h2>
+
+    <!-- Controles -->
+
+    <div class="controls">
+        <input type="text" id="inputData" placeholder="Ej: 15, 5, 20, 1, 8">
+        <button onclick="initSort()">Iniciar HeapSort</button>
+        <button onclick="generateRandom()">Aleatorio</button>
+        <small>Velocidad:</small>
+        <input type="range" id="speed" min="100" max="1000" value="700" style="direction: rtl;">
+    </div>
+    
+    <!-- Visualizaciones -->
+
+    <div class="visualizations">
+        <div id="visualArea" class="visual-area"></div>
+        <canvas id="treeCanvas" width="600" height="300"></canvas>
+    </div>
+
+    <!-- Temporizador -->
+
+    <div class="timer">Tiempo: <span id="timeDisplay">0.000</span> ms</div>
+</div>
+
+<!-- Panel de pseudocódigo -->
+
+<div class="code-panel">
+    <div class="code-line" id="line1"><span class="keyword">function</span> <span class="func">heapSort</span>(arr) {</div>
+    <div class="code-line" id="line2">&nbsp;&nbsp;<span class="keyword">for</span> (i = n/2 - 1; i >= 0; i--) <span class="func">heapify</span>(n, i);</div>
+    <div class="code-line" id="line3">&nbsp;&nbsp;<span class="keyword">for</span> (i = n - 1; i > 0; i--) {</div>
+    <div class="code-line" id="line4">&nbsp;&nbsp;&nbsp;&nbsp;<span class="func">swap</span>(0, i);</div>
+    <div class="code-line" id="line5">&nbsp;&nbsp;&nbsp;&nbsp;<span class="func">heapify</span>(i, 0);</div>
+    <div class="code-line" id="line6">&nbsp;&nbsp;}</div>
+    <div class="code-line" id="line7">}</div>
+    <br>
+    <div class="code-line" id="line10"><span class="keyword">function</span> <span class="func">heapify</span>(n, i) {</div>
+    <div class="code-line" id="line11">&nbsp;&nbsp;<span class="keyword">let</span> largest = i;</div>
+    <div class="code-line" id="line12">&nbsp;&nbsp;<span class="keyword">let</span> left = 2 * i + 1; <span class="keyword">let</span> right = 2 * i + 2;</div>
+    <div class="code-line" id="line13">&nbsp;&nbsp;<span class="keyword">if</span> (left < n && arr[left] > arr[largest]) largest = left;</div>
+    <div class="code-line" id="line14">&nbsp;&nbsp;<span class="keyword">if</span> (right < n && arr[right] > arr[largest]) largest = right;</div>
+    <div class="code-line" id="line15">&nbsp;&nbsp;<span class="keyword">if</span> (largest != i) {</div>
+    <div class="code-line" id="line16">&nbsp;&nbsp;&nbsp;&nbsp;<span class="func">swap</span>(i, largest);</div>
+    <div class="code-line" id="line17">&nbsp;&nbsp;&nbsp;&nbsp;<span class="func">heapify</span>(n, largest);</div>
+    <div class="code-line" id="line18">&nbsp;&nbsp;}</div>
+    <div class="code-line" id="line19">}</div>
+</div>
+
+<script>
+
+    // Variables globales
+
+    let array = [];
+    const canvas = document.getElementById('treeCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Utilidades
+
+    function sleep() {
+        return new Promise(resolve => setTimeout(resolve, 1100 - document.getElementById('speed').value));
+    }
+
+    // Resaltado de código
+
+    function updateHighlight(lineId) {
+        document.querySelectorAll('.code-line').forEach(l => l.classList.remove('active'));
+        if(lineId) document.getElementById('line' + lineId).classList.add('active');
+    }
+
+    // Renderizado
+
+    function render(highlights = []) {
+        const visualArea = document.getElementById('visualArea');
+        visualArea.innerHTML = '';
+
+        array.forEach((val, idx) => {
+            const container = document.createElement('div');
+            container.className = 'bar-container';
+            const bar = document.createElement('div');
+            bar.className = 'bar';
+            bar.style.height = (val * 1.5) + 'px';
+
+            if (highlights.includes(idx))
+                bar.style.background = 'var(--highlight)';
+
+            const label = document.createElement('div');
+            label.className = 'bar-value';
+            label.innerText = val;
+
+            const idxLabel = document.createElement('div');
+            idxLabel.className = 'index-label';
+            idxLabel.innerText = idx;
+
+            bar.appendChild(label);
+            container.appendChild(bar);
+            container.appendChild(idxLabel);
+            visualArea.appendChild(container);
+        });
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawNode(0, canvas.width / 2, 40, canvas.width / 4, highlights);
+    }
+
+    // Árbol binario
+
+    function drawNode(i, x, y, offset, highlights) {
+        if (i >= array.length) return;
+
+        const left = 2 * i + 1;
+        const right = 2 * i + 2;
+
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 2;
+
+        if (left < array.length) {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x - offset, y + 60);
+            ctx.stroke();
+
+            drawNode(left, x - offset, y + 60, offset / 1.8, highlights);
+        }
+
+        if (right < array.length) {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + offset, y + 60);
+            ctx.stroke();
+
+            drawNode(right, x + offset, y + 60, offset / 1.8, highlights);
+        }
+
+        ctx.beginPath();
+        ctx.arc(x, y, 18, 0, Math.PI * 2);
+        ctx.fillStyle = highlights.includes(i) ? 'var(--highlight)' : '#222';
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = highlights.includes(i) ? '#000' : '#fff';
+        ctx.font = '12px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(array[i], x, y + 5);
+
+        ctx.fillStyle = '#666';
+        ctx.fillText(i, x, y + 35);
+    }
+
+    // Heapify
+
+    async function heapify(n, i) {
+        updateHighlight(10);
+
+        let largest = i;
+        let left = 2 * i + 1;
+        let right = 2 * i + 2;
+
+        updateHighlight(13);
+        if (left < n && array[left] > array[largest]) largest = left;
+
+        updateHighlight(14);
+        if (right < n && array[right] > array[largest]) largest = right;
+
+        if (largest !== i) {
+            updateHighlight(16);
+
+            [array[i], array[largest]] = [array[largest], array[i]];
+
+            render([i, largest]);
+            await sleep();
+
+            updateHighlight(17);
+            await heapify(n, largest);
+        }
+    }
+
+    // HeapSort
+
+    async function initSort() {
+        const input = document.getElementById('inputData').value;
+
+        array = input
+            .split(',')
+            .map(n => parseInt(n.trim()))
+            .filter(n => !isNaN(n));
+
+        if (array.length === 0) return;
+
+        const start = performance.now();
+        const n = array.length;
+
+        updateHighlight(2);
+
+        for (let i = Math.floor(n / 2) - 1; i >= 0; i--) {
+            await heapify(n, i);
+        }
+
+        updateHighlight(3);
+
+        for (let i = n - 1; i > 0; i--) {
+            updateHighlight(4);
+
+            [array[0], array[i]] = [array[i], array[0]];
+
+            render([0, i]);
+            await sleep();
+
+            updateHighlight(5);
+            await heapify(i, 0);
+        }
+
+        const end = performance.now();
+
+        document.getElementById('timeDisplay').innerText =
+            (end - start).toFixed(3);
+
+        renderFinished();
+    }
+
+    // Estado final
+
+    function renderFinished() {
+        updateHighlight(null);
+
+        render();
+
+        document.querySelectorAll('.bar').forEach(b => {
+            b.style.background = 'var(--success)';
+            b.style.boxShadow = '0 0 10px var(--success)';
+        });
+    }
+
+    // Datos aleatorios
+
+    function generateRandom() {
+        array = Array.from(
+            {length: 12},
+            () => Math.floor(Math.random() * 99) + 1
+        );
+
+        document.getElementById('inputData').value =
+            array.join(', ');
+
+        render();
+    }
+
+    // Inicialización
+
+    generateRandom();
+
+</script>
+</body>
+</html>
